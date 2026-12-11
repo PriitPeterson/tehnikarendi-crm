@@ -63,6 +63,7 @@ nav.tabs a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
 .pill{display:inline-flex;align-items:center;font:600 .75rem var(--f-body);padding:2px 8px;border-radius:999px;border:1px solid var(--c,var(--line));color:var(--c,var(--muted));white-space:nowrap}
 /* müügitoru */
 .board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px;align-items:start}
+@media (max-width:640px){.board{grid-auto-columns:86%;scroll-snap-type:x mandatory}.board>.col{scroll-snap-align:start}}
 .col{background:color-mix(in srgb,var(--surface) 55%,var(--bg));border:1px solid var(--line);border-top:3px solid var(--c);border-radius:var(--r);padding:10px;display:grid;gap:8px;align-content:start;min-height:120px}
 .col header{display:grid;gap:2px}
 .col header b{font:700 1rem var(--f-display);letter-spacing:.05em;text-transform:uppercase}
@@ -73,6 +74,8 @@ nav.tabs a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
 .card .sub{font-size:.85rem;color:var(--muted)}
 .card .sum{font:600 .95rem var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .card .warn{font-size:.8rem;color:var(--warn)} .card .err{font-size:.8rem;color:var(--bad)}
+.box>.warn{color:var(--warn);margin:0}
+nav.tabs a .pill{margin-left:4px;font-size:.7rem;padding:0 6px;vertical-align:2px}
 .card .acts{display:flex;gap:6px;flex-wrap:wrap}
 /* nimekirjad */
 .filters{display:flex;flex-wrap:wrap;gap:6px}
@@ -156,6 +159,7 @@ a.back{display:inline-flex;align-items:center;gap:6px;color:var(--accent);text-d
     </div>
     <nav class="tabs" aria-label="Vaated">
       <a href="#muugitoru" data-v="muugitoru">Müügitoru</a>
+      <a href="#followupid" data-v="followupid">Follow-upid <span id="fuBadge" class="pill s-kaotatud" hidden></span></a>
       <a href="#tellimused" data-v="tellimused">Tellimused</a>
       <a href="#kalender" data-v="kalender">Kalender</a>
       <a href="#kliendid" data-v="kliendid">Kliendid</a>
@@ -260,14 +264,30 @@ function seed(){
     inv("i2","Alus 33","2026-0447","o9","2026-11-30","2026-12-14","valjastatud"),
     inv("i3","Alus 30","2026-0398","o11","2026-11-16","2026-11-30","valjastatud")
   ];
-  return {clients, orders, invoices, nextOrder:48, nextInv:34};
+  const SA = {o1:"2026-12-01",o2:"2026-12-05",o3:"2026-11-25",o4:"2026-12-08",o5:"2026-12-09",o6:"2026-11-20",o7:"2026-12-10",o8:"2026-12-05",o9:"2026-11-30",o10:"2026-12-07",o11:"2026-11-16",o12:"2026-11-20"};
+  orders.forEach(o => { o.statusAt = SA[o.id] || "2026-11-30"; o.offerSentAt = ""; });
+  orders.find(o=>o.id==="o5").offerSentAt = "2026-12-09";
+  orders.find(o=>o.id==="o2").offerSentAt = "2026-12-02";
+  const fu = (id,key,orderId,clientId,type,title,due,owner,done,doneAt,result) => ({id,key,auto:!!key,orderId,clientId,type,title,due,owner,note:"",done:!!done,doneAt:doneAt||"",result:result||"",dismissed:false});
+  const followups = [
+    fu("f1","kava:o1","o1","c1","helista","Kinnita ajad, kontakt kohapeal ja laadimine","2026-12-09","u1",1,"2026-12-09","Laadimine 14:00 hoovist, kontakt kohapeal Liis."),
+    fu("f2","","o2","c2","helista","Helista Jaanile eelarve asjus","2026-12-08","u2",1,"2026-12-08","Ootavad sponsori kinnitust, otsus enne 14.12."),
+    fu("f3","tagasiside:o10","o10","c2","kiri","Küsi tagasisidet","2026-12-08","u2",1,"2026-12-08","Rahul. Tahavad kevadel sarja jätku, küsi märtsi alguses."),
+    fu("f4","",null,"c2","helista","Kevadine kontserdisari: küsi kuupäevi","2027-03-02","u2"),
+    fu("f5","",null,"c8","kiri","Taasta kontakt enne kevadmessi, paku LED-ekraani paketti","2027-02-01","u2"),
+    fu("f6","tagasiside:o8","o8","c3","kiri","Küsi tagasisidet","2026-11-22","u3",1,"2026-11-23","Väga rahul, talvekonverents broneeritud."),
+    fu("f7","tagasiside:o9","o9","c1","kiri","Küsi tagasisidet","2026-11-30","u1",1,"2026-11-30","Rahul."),
+    fu("f8","tagasiside:o11","o11","c5","kiri","Küsi tagasisidet","2026-11-16","u1",1,"2026-11-17","Videoprojektsioon võiks olla heledam.")
+  ];
+  return {clients, orders, invoices, followups, nextOrder:48, nextInv:34, nextFU:9};
 }
 
 // ================= Olek =================
-const KEY = "crm-naidis-v2";
+const KEY = "crm-naidis-v3";
 let D = seed();
 try{ const r = localStorage.getItem(KEY); if(r){ const o = JSON.parse(r); if(o && Array.isArray(o.orders)) D = o; } }catch(e){}
 // vanemate salvestuste staatused andmemudeli nimedele
+if(!Array.isArray(D.followups)){ D.followups = []; D.nextFU = 1; }
 D.invoices.forEach(i => { i.state = {ootel:"alus", edastatud:"valjastatud", laekunud:"tasutud"}[i.state] || i.state; if(i.ext === undefined) i.ext = ""; });
 const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){} };
 const UI = {view:"muugitoru", orderFilter:"aktiivsed", orderQ:"", clientQ:"", sel:null, month:null};
@@ -319,6 +339,70 @@ function issues(o){
 }
 const hardBlock = o => issues(o).some(x => x.k==="e" && x.t.includes("vaja allrenti"));
 
+// ================= Follow-upid =================
+const FU_TYPES = {helista:"Helista", kiri:"Saada kiri", kohtumine:"Kohtumine", muu:"Muu"};
+const OPEN_SALES = ["paring","pakkumine","optsioon"];
+const fuOpen = () => D.followups.filter(f=>!f.done);
+const byDue = (a,b) => a.due<b.due?-1:a.due>b.due?1:0;
+const nextFU = oid => fuOpen().filter(f=>f.orderId===oid).sort(byDue)[0];
+const daysBetween = (a,b) => Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
+function dueLabel(d){
+  if(d < TODAY) return daysBetween(d,TODAY) + " p üle tähtaja";
+  if(d === TODAY) return "täna";
+  if(d === addDays(TODAY,1)) return "homme";
+  return fmtD(d);
+}
+function fuAdd(f){ const x = Object.assign({id:"f"+(D.nextFU++), key:"", auto:false, orderId:null, clientId:"", type:"helista", title:"", due:TODAY, owner:"", note:"", done:false, doneAt:"", result:"", dismissed:false}, f); D.followups.push(x); return x; }
+function ruleValid(f, o){
+  const k = f.key.split(":")[0];
+  if(k==="paring") return o.status==="paring";
+  if(k==="pakkumine") return o.status==="pakkumine";
+  if(k==="optsioon") return o.status==="optsioon" && f.key === "optsioon:"+o.id+":"+o.optionUntil;
+  if(k==="kava") return ["kinnitatud","ettevalmistus"].includes(o.status);
+  if(k==="arve"){ const i = invOf(o.id); return !!i && i.state==="valjastatud"; }
+  return !["kaotatud","tuhistatud"].includes(o.status);
+}
+// Reeglid: iga etapp loob järgmise sammu automaatselt; kui tellimus liigub edasi, vana samm suletakse.
+function autoFollowups(){
+  const have = new Set(D.followups.filter(f=>f.key).map(f=>f.key));
+  const add = (key, f) => { if(!have.has(key)){ fuAdd(Object.assign({key, auto:true}, f)); have.add(key); } };
+  for(const o of D.orders){
+    const base = {orderId:o.id, clientId:o.client, owner:o.lead||""};
+    if(o.status==="paring") add("paring:"+o.id, Object.assign({type:"kiri", title:"Saada pakkumine", due:addDays(o.statusAt||TODAY,1)}, base));
+    if(o.status==="pakkumine") add("pakkumine:"+o.id, Object.assign({type:"helista", title:"Küsi pakkumisele vastust", due:addDays(o.offerSentAt||o.statusAt||TODAY,3)}, base));
+    if(o.status==="optsioon" && o.optionUntil) add("optsioon:"+o.id+":"+o.optionUntil, Object.assign({type:"kiri", title:"Optsioon aegub " + fmtD(o.optionUntil) + ": küsi kinnitust", due:addDays(o.optionUntil,-1)}, base));
+    if(["kinnitatud","ettevalmistus"].includes(o.status)) add("kava:"+o.id, Object.assign({type:"helista", title:"Kinnita ajad, kontakt kohapeal ja laadimine", due:addDays(o.start.slice(0,10),-3)}, base));
+    if(["tagastatud","arve","tasutud"].includes(o.status)) add("tagasiside:"+o.id, Object.assign({type:"kiri", title:"Küsi tagasisidet", due:addDays(o.end.slice(0,10),1)}, base));
+    const inv = invOf(o.id);
+    if(inv && inv.state==="valjastatud" && inv.due < TODAY) add("arve:"+inv.id, Object.assign({type:"kiri", title:"Meenuta arvet " + (inv.ext||inv.no), due:addDays(inv.due,1)}, base));
+  }
+  for(const f of fuOpen()){
+    const o = f.orderId && order(f.orderId);
+    if(f.auto && o && !ruleValid(f,o)){ f.done = true; f.dismissed = true; f.doneAt = TODAY; f.result = "Suletud automaatselt, tellimus liikus edasi"; }
+  }
+}
+function tplKind(f){ const k = (f.key||"").split(":")[0]; return ["pakkumine","optsioon","tagasiside","arve"].includes(k) ? k : (f.type==="kiri" ? "uldine" : ""); }
+function tplText(f){
+  const o = f.orderId ? order(f.orderId) : null;
+  const c = client(f.clientId) || (o && client(o.client)) || {};
+  const tere = "Tere" + (c.contact ? ", " + c.contact.split(" ")[0] : "") + "!\n\n";
+  const ev = o ? "„" + o.name + "“ (" + fmtD(o.start) + ")" : "";
+  const sig = "\n\nParimate soovidega\n" + (f.owner && PERSON[f.owner] ? PERSON[f.owner].name : "");
+  const inv = o && invOf(o.id);
+  const k = tplKind(f);
+  const body = {
+    pakkumine: "Saatsin " + fmtD(o && (o.offerSentAt||o.statusAt) || TODAY) + " pakkumise teie üritusele " + ev + ". Kas jõudsite selle üle vaadata?\n\nKui midagi on vaja muuta, näiteks tehnika hulka, aegu või eelarvet, teen uue versiooni. Kuupäev on meil praegu vaba, aga tehnikat saame kindlalt hoida alles pärast teie kinnitust.",
+    optsioon: "Hoiame teie üritusele " + ev + " tehnikat optsioonis kuni " + fmtD(o && o.optionUntil) + ". Kas saame broneeringu kinnitada?\n\nPärast seda kuupäeva vabastame tehnika teistele päringutele.",
+    tagasiside: "Aitäh, et valisite meid üritusele " + ev + ". Kuidas jäite tehnilise poolega rahule?\n\nKui midagi saaks järgmisel korral paremini teha, andke kindlasti teada. Kui plaanite järgmisi üritusi, aitame hea meelega.",
+    arve: "Tuletan meelde, et arve " + (inv ? (inv.ext||inv.no) : "") + " üritusele " + ev + " maksetähtaeg oli " + fmtD(inv && inv.due) + ". Kui olete arve juba tasunud, pole vaja midagi teha.\n\nKui arvega on küsimusi, vastake sellele kirjale.",
+    uldine: (ev ? "Kirjutan seoses teie üritusega " + ev + ". " : "") + "[kirjuta siia]"
+  }[k];
+  return body ? tere + body + sig : "";
+}
+function copyText(text, okMsg){
+  if(navigator.clipboard){ navigator.clipboard.writeText(text).then(()=>toast(okMsg), ()=>showCopy(text)); } else showCopy(text);
+}
+
 // ================= Staatuse muutus =================
 function setStatus(o, to, opts){
   opts = opts || {};
@@ -328,7 +412,8 @@ function setStatus(o, to, opts){
   if(CONFIRMED.includes(to) && !CONFIRMED.includes(o.status) && hardBlock(trial)){ toast("Tehnikat ei jätku. Ava tellimus ja märgi allrent korraldatuks."); return false; }
   if(to==="tasutud"){ const i = invOf(o.id); if(!i || i.state!=="tasutud"){ toast("Tasutuks saab märkida raamatupidamises, kui makse on laekunud."); return false; } }
   if(to==="arve" && !invOf(o.id)) makeInvoice(o);
-  o.status = to; save(); render(); toast(o.no + " → " + ST[to]); return true;
+  o.status = to; o.statusAt = TODAY; if(to==="pakkumine") o.offerSentAt = TODAY;
+  save(); render(); toast(o.no + " → " + ST[to]); return true;
 }
 function makeInvoice(o){
   const c = client(o.client);
@@ -338,9 +423,11 @@ const nextOf = s => { const i = FLOW.indexOf(s); return i>=0 && i<FLOW.length-1 
 
 // ================= Vaated =================
 function render(){
+  autoFollowups(); save();
+  { const n = fuOpen().filter(f=>f.due<=TODAY).length, b = $("fuBadge"); if(b){ b.hidden = !n; b.textContent = n; } }
   document.querySelectorAll("nav.tabs a").forEach(a => { if(a.dataset.v===UI.view) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   const v = $("view"); v.textContent = "";
-  ({muugitoru:vPipeline, tellimused:vOrders, kalender:vCalendar, kliendid:vClients, raamatupidamine:vAccounting})[UI.view](v);
+  ({followupid:vFollowups, muugitoru:vPipeline, tellimused:vOrders, kalender:vCalendar, kliendid:vClients, raamatupidamine:vAccounting})[UI.view](v);
 }
 
 function orderCard(o, withNext){
@@ -349,13 +436,18 @@ function orderCard(o, withNext){
   const t = el("div","t"); t.append(el("b",null,o.name), el("span","sum", eur(p.net)));
   card.appendChild(t);
   card.appendChild(el("div","sub", (c ? c.name : "klient puudub") + " · " + fmtD(o.start)));
-  card.appendChild(el("div","sub", o.no + (o.lead ? " · " + PERSON[o.lead].name : "")));
+  card.appendChild(el("div","sub", o.no + (o.lead ? " · " + PERSON[o.lead].name : "") + (withNext && o.statusAt ? " · " + daysBetween(o.statusAt,TODAY) + " p selles etapis" : "")));
+  if(OPEN_SALES.concat(["kinnitatud","ettevalmistus"]).includes(o.status)){
+    const n = nextFU(o.id);
+    card.appendChild(el("div", n ? (n.due < TODAY ? "err" : n.due === TODAY ? "warn" : "sub") : "warn", n ? "Järgmine samm: " + n.title + " · " + dueLabel(n.due) : "○ Järgmine samm puudub"));
+  }
   is.slice(0,2).forEach(x => card.appendChild(el("div", x.k==="e" ? "err" : "warn", (x.k==="e"?"● ":"○ ") + x.t)));
   if(is.length>2) card.appendChild(el("div","warn","ja veel " + (is.length-2)));
   const acts = el("div","acts");
   const open = el("button","btn small","Ava"); open.type="button"; open.onclick = () => openOrder(o.id); acts.appendChild(open);
   const nx = nextOf(o.status);
   if(withNext && nx && nx!=="tasutud"){ const b = el("button","btn small","→ " + ST[nx]); b.type="button"; b.onclick = () => setStatus(o, nx); acts.appendChild(b); }
+  if(withNext && OPEN_SALES.concat(["kinnitatud","ettevalmistus"]).includes(o.status)){ const b = el("button","btn small","+ Follow-up"); b.type="button"; b.onclick = () => openFollowup(null, o.id); acts.appendChild(b); }
   if(withNext && ["paring","pakkumine","optsioon"].includes(o.status)){ const b = el("button","btn small","Kaotatud"); b.type="button"; b.onclick = () => setStatus(o,"kaotatud"); acts.appendChild(b); }
   card.appendChild(acts);
   return card;
@@ -371,6 +463,9 @@ function vPipeline(v){
   tile("ok", eur(conf.reduce((s,o)=>s+price(o).net,0)), "kinnitatud sel ja järgmistel kuudel");
   tile("", won + " / " + (won+lost), "võidetud tellimusi suletud pakkumistest");
   tile("warn", String(D.orders.filter(o=>o.status==="optsioon").length), "optsiooni ootab kinnitust");
+  const late = fuOpen().filter(f=>f.due < TODAY).length, noStep = D.orders.filter(o=>OPEN_SALES.includes(o.status) && !nextFU(o.id)).length;
+  tile(late ? "bad" : "", String(late), "follow-upi üle tähtaja");
+  if(noStep) tile("warn", String(noStep), "pakkumist ilma järgmise sammuta");
   v.appendChild(tiles);
   const board = el("div","board");
   for(const s of BOARD){
@@ -572,6 +667,115 @@ function vAccounting(v){
   s2.appendChild(el("p","note","CRM teeb ainult arve aluse ja tal pole oma arvenumbrite seeriat. Päris arve koostatakse raamatupidamistarkvaras (Merit, Directo, e-arveldaja); selle number sisestatakse siia käsitsi, etapis 2 tuleb see liidesega. Kreeditarve tuleb etapis 2."));
   v.appendChild(s2);
 }
+function fuItem(x, onChange){
+  const o = x.orderId ? order(x.orderId) : null, c = client(x.clientId) || (o && client(o.client));
+  const card = el("div","card");
+  const t = el("div","t"); t.append(el("b",null,x.title), el("span", x.due < TODAY ? "pill s-kaotatud" : x.due === TODAY ? "pill s-optsioon" : "pill", dueLabel(x.due)));
+  card.appendChild(t);
+  card.appendChild(el("div","sub", [FU_TYPES[x.type], c && c.name, o && (o.no + " " + o.name), x.owner && PERSON[x.owner] && PERSON[x.owner].name, x.auto ? "automaatne" : ""].filter(Boolean).join(" · ")));
+  if(x.note) card.appendChild(el("div","sub", x.note));
+  const acts = el("div","acts");
+  const doneB = el("button","btn small primary","Tehtud"); doneB.type="button";
+  const s1 = el("button","btn small","+1 p"); s1.type="button"; s1.onclick = () => { x.due = addDays(x.due < TODAY ? TODAY : x.due, 1); save(); onChange(); toast("Lükatud: " + fmtD(x.due)); };
+  const s3 = el("button","btn small","+3 p"); s3.type="button"; s3.onclick = () => { x.due = addDays(x.due < TODAY ? TODAY : x.due, 3); save(); onChange(); toast("Lükatud: " + fmtD(x.due)); };
+  acts.append(doneB, s1, s3);
+  const tk = tplText(x);
+  if(tk){ const m = el("button","btn small","Kopeeri kiri"); m.type="button"; m.onclick = () => copyText(tk, "Kirja tekst kopeeritud"); acts.appendChild(m); }
+  if(o && !$("dlg").open){ const op = el("button","btn small","Ava tellimus"); op.type="button"; op.onclick = () => openOrder(o.id); acts.appendChild(op); }
+  const ed = el("button","btn small","Muuda"); ed.type="button"; ed.onclick = () => openFollowup(x.id); if(!$("dlg").open) acts.appendChild(ed);
+  card.appendChild(acts);
+  const form = el("div","stack"); form.hidden = true; form.style.gap = "8px";
+  const res = input("text","",{placeholder:"Tulemus, nt helistasin, otsus reedeks"}); res.id = "res-" + x.id; res.setAttribute("aria-label","Tulemus");
+  const nr = el("div","addline"); nr.style.gridTemplateColumns = "minmax(0,1fr) 9.5em";
+  const nt = input("text","",{placeholder:"Järgmine samm (soovi korral)"}); nt.setAttribute("aria-label","Järgmine samm");
+  const nd = input("date", addDays(TODAY,3)); nd.setAttribute("aria-label","Järgmise sammu tähtaeg");
+  nr.append(nt, nd);
+  const sv = el("button","btn small primary","Salvesta"); sv.type="button";
+  form.append(res, nr, sv); card.appendChild(form);
+  [res,nt].forEach(i => { i.style.cssText = "font:500 .95rem var(--f-body);padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0"; });
+  nd.style.cssText = res.style.cssText;
+  doneB.onclick = () => { form.hidden = !form.hidden; if(!form.hidden) res.focus(); };
+  sv.onclick = () => {
+    x.done = true; x.doneAt = TODAY; x.result = res.value.trim();
+    if(nt.value.trim()) fuAdd({orderId:x.orderId, clientId:x.clientId, type:x.type, title:nt.value.trim(), due:nd.value||addDays(TODAY,3), owner:x.owner});
+    save(); onChange(); toast("Tehtud" + (nt.value.trim() ? ", järgmine samm lisatud" : ""));
+  };
+  return card;
+}
+
+function vFollowups(v){
+  const owners = [["","Kõik"]].concat(PEOPLE.filter(p=>p.lead).map(p=>[p.id,p.name]));
+  UI.fuOwner = UI.fuOwner || "";
+  const bar = el("div","spread");
+  const fl = el("div","filters");
+  owners.forEach(([id,l]) => { const b = el("button",null,l); b.type="button"; b.setAttribute("aria-pressed", UI.fuOwner===id); b.onclick = () => { UI.fuOwner = id; render(); }; fl.appendChild(b); });
+  const add = el("button","btn primary","+ Follow-up"); add.type="button"; add.onclick = () => openFollowup(null);
+  bar.append(fl, add); v.appendChild(bar);
+  const mine = fuOpen().filter(f => !UI.fuOwner || f.owner===UI.fuOwner).sort(byDue);
+  const wk = addDays(TODAY,7);
+  const doneWeek = D.followups.filter(f => f.done && !f.dismissed && f.doneAt >= addDays(TODAY,-6) && (!UI.fuOwner || f.owner===UI.fuOwner)).length;
+  const tiles = el("div","tiles");
+  const tile = (cls,val,lab) => { const t = el("div","tile "+cls); t.append(el("b",null,val), el("span",null,lab)); tiles.appendChild(t); };
+  tile("bad", String(mine.filter(f=>f.due<TODAY).length), "üle tähtaja");
+  tile("warn", String(mine.filter(f=>f.due===TODAY).length), "täna");
+  tile("", String(mine.filter(f=>f.due>TODAY && f.due<=wk).length), "järgmise 7 päeva jooksul");
+  tile("ok", String(doneWeek), "tehtud viimase 7 päevaga");
+  v.appendChild(tiles);
+  const noStep = D.orders.filter(o => OPEN_SALES.includes(o.status) && !nextFU(o.id) && (!UI.fuOwner || o.lead===UI.fuOwner));
+  if(noStep.length){
+    const a = el("div","alert warn"); a.appendChild(el("div",null,"Pakkumised ilma järgmise sammuta:"));
+    noStep.forEach(o => { const r = el("div","row"); const b = el("button","btn small","+ Follow-up"); b.type="button"; b.onclick = () => openFollowup(null, o.id); r.append(el("span",null,o.no + " " + o.name + " · " + client(o.client).name), b); a.appendChild(r); });
+    v.appendChild(a);
+  }
+  const groups = [["Üle tähtaja", f=>f.due<TODAY], ["Täna", f=>f.due===TODAY], ["Järgmised 7 päeva", f=>f.due>TODAY && f.due<=wk], ["Hiljem", f=>f.due>wk]];
+  let any = false;
+  for(const [label, test] of groups){
+    const list = mine.filter(test); if(!list.length) continue; any = true;
+    const s = el("section","stack"); s.appendChild(el("h2",null,label + " (" + list.length + ")"));
+    const g = el("div","clients"); list.forEach(f => g.appendChild(fuItem(f, render))); s.appendChild(g); v.appendChild(s);
+  }
+  if(!any) v.appendChild(el("p","muted","Lahtisi follow-upe pole."));
+  const hist = D.followups.filter(f => f.done && !f.dismissed && (!UI.fuOwner || f.owner===UI.fuOwner)).sort((a,b)=>a.doneAt<b.doneAt?1:-1).slice(0,8);
+  if(hist.length){
+    const s = el("section","stack"); s.appendChild(el("h2",null,"Viimati tehtud"));
+    hist.forEach(f => { const o = f.orderId && order(f.orderId), c = client(f.clientId); s.appendChild(el("div","note", fmtD(f.doneAt) + " · " + (c ? c.name + " · " : "") + f.title + (f.result ? " → " + f.result : ""))); });
+    v.appendChild(s);
+  }
+  v.appendChild(el("p","note","Süsteem loob järgmise sammu ise: päringule pakkumise saatmine, pakkumisele vastuse küsimine 3 päeva pärast, optsioonile kinnitus päev enne aegumist, kinnitatud üritusele detailide kinnitus 3 päeva enne, pärast üritust tagasiside ja tähtaja ületanud arvele meeldetuletus. Kui tellimus liigub edasi, sulgub vana samm ise."));
+}
+
+function openFollowup(id, orderId, clientId){
+  const base = id ? D.followups.find(f=>f.id===id) : {orderId:orderId||null, clientId: orderId ? order(orderId).client : (clientId||""), type:"helista", title:"", due:addDays(TODAY,1), owner: orderId ? (order(orderId).lead||"") : "", note:"", _new:true};
+  const x = Object.assign({}, base);
+  const f = $("dlgForm"); f.textContent = "";
+  const h = el("header"); const tt = el("h2",null, x._new ? "Uus follow-up" : "Follow-up"); tt.style.color = "var(--fg)"; h.append(tt, closeBtn()); f.appendChild(h);
+  const fs = el("div","fields");
+  const fOrder = select([["","Tellimuseta (ainult klient)"]].concat(D.orders.filter(o=>!["suletud","tuhistatud"].includes(o.status) || o.id===x.orderId).map(o=>[o.id, o.no + " " + o.name])), x.orderId||"");
+  const fClient = select([["","Vali klient"]].concat(D.clients.map(c=>[c.id,c.name])), x.clientId);
+  const fType = select(Object.entries(FU_TYPES), x.type);
+  const fTitle = input("text", x.title, {placeholder:"nt Helista ja küsi, kas eelarve on kinnitatud"});
+  const fDue = input("date", x.due);
+  const fOwner = select([["","Määramata"]].concat(PEOPLE.filter(p=>p.lead).map(p=>[p.id,p.name])), x.owner);
+  const fNote = el("textarea"); fNote.rows = 2; fNote.value = x.note||"";
+  fOrder.onchange = () => { const o = order(fOrder.value); if(o){ fClient.value = o.client; if(!fOwner.value) fOwner.value = o.lead||""; } };
+  fs.append(field("Mida teha", fTitle, true), field("Tellimus", fOrder), field("Klient", fClient), field("Tüüp", fType), field("Tähtaeg", fDue), field("Vastutaja", fOwner), field("Märkus", fNote, true));
+  f.appendChild(fs);
+  const acts = el("div","actions"); const left = el("div","row"); const right = el("div","row");
+  if(!x._new){ const del = el("button","btn danger","Kustuta"); del.type="button"; del.onclick = () => { D.followups = D.followups.filter(y=>y.id!==x.id); save(); $("dlg").close(); render(); toast("Follow-up kustutatud"); }; left.appendChild(del); }
+  const cancel = el("button","btn","Loobu"); cancel.type="button"; cancel.onclick = () => $("dlg").close();
+  const sv = el("button","btn primary","Salvesta"); sv.type="submit"; right.append(cancel, sv); acts.append(left, right); f.appendChild(acts);
+  f.onsubmit = e => {
+    e.preventDefault();
+    if(!fTitle.value.trim()){ fTitle.focus(); toast("Kirjuta, mida teha."); return; }
+    if(!fClient.value){ fClient.focus(); toast("Vali klient."); return; }
+    const vals = {orderId:fOrder.value||null, clientId:fClient.value, type:fType.value, title:fTitle.value.trim(), due:fDue.value||TODAY, owner:fOwner.value, note:fNote.value.trim()};
+    if(x._new) fuAdd(vals); else Object.assign(D.followups.find(y=>y.id===x.id), vals);
+    save(); $("dlg").close(); render(); toast("Follow-up salvestatud");
+  };
+  if(!$("dlg").open) $("dlg").showModal();
+  setTimeout(()=>fTitle.focus(), 50);
+}
+
 function showCopy(text){
   const f = $("dlgForm"); f.textContent = "";
   const h = el("header"); h.append(el("h2",null,"Kopeeri käsitsi"), closeBtn()); f.appendChild(h);
@@ -630,6 +834,23 @@ function openOrder(id, forceStatus, day){
   f.appendChild(sv);
 
   const tot = el("section","box"); tot.appendChild(el("h3",null,"Hind")); const T = el("div","totals"); tot.appendChild(T); f.appendChild(tot);
+  const fuBox = el("section","box"); fuBox.appendChild(el("h3",null,"Follow-upid ja ajalugu")); f.appendChild(fuBox);
+  function drawFu(){
+    while(fuBox.childNodes.length > 1) fuBox.removeChild(fuBox.lastChild);
+    if(o._new){ fuBox.appendChild(el("p","note","Salvesta tellimus, siis saad follow-upe lisada. Esimese sammu loob süsteem ise.")); return; }
+    const open = fuOpen().filter(x=>x.orderId===o.id).sort(byDue);
+    if(!open.length) fuBox.appendChild(el("p","warn","Järgmine samm puudub."));
+    open.forEach(x => fuBox.appendChild(fuItem(x, drawFu)));
+    const add = el("div","addline"); add.style.gridTemplateColumns = "minmax(0,1fr) 9.5em auto";
+    const ti = input("text","",{placeholder:"Järgmine samm, nt helista ja küsi eelarvet"}); ti.setAttribute("aria-label","Järgmine samm");
+    const di = input("date", addDays(TODAY,2)); di.setAttribute("aria-label","Tähtaeg");
+    const ab2 = el("button","btn","Lisa"); ab2.type="button";
+    ab2.onclick = () => { if(!ti.value.trim()){ ti.focus(); return; } fuAdd({orderId:o.id, clientId:o.client, type:"helista", title:ti.value.trim(), due:di.value||TODAY, owner:o.lead||""}); save(); drawFu(); };
+    add.append(ti, di, ab2); fuBox.appendChild(add);
+    const hist = D.followups.filter(x=>x.orderId===o.id && x.done && !x.dismissed).sort((a,b)=>a.doneAt<b.doneAt?1:-1);
+    if(hist.length){ fuBox.appendChild(el("h3",null,"Tehtud")); hist.forEach(x => fuBox.appendChild(el("div","note", fmtD(x.doneAt) + " · " + x.title + (x.result ? " → " + x.result : "")))); }
+  }
+  drawFu();
   const fNotes = el("textarea"); fNotes.rows = 2; fNotes.value = o.notes; fNotes.placeholder = "Laadimisuks, parkimine, kontakt kohapeal";
   f.appendChild(field("Märkused", fNotes, true));
 
@@ -720,6 +941,7 @@ function openOrder(id, forceStatus, day){
     if(["tuhistatud","kaotatud"].includes(o.status) && !o.lostReason){ fReason.focus(); toast("Lisa põhjus."); return; }
     if(CONFIRMED.includes(o.status) && hardBlock(o)){ toast("Tehnikat ei jätku. Märgi allrent korraldatuks või muuda koguseid."); return; }
     const before = base._new ? null : base.status;
+    if(before !== o.status){ o.statusAt = TODAY; if(o.status==="pakkumine") o.offerSentAt = TODAY; }
     if(o.status==="tasutud" && (!invOf(o.id) || invOf(o.id).state!=="tasutud")){ toast("Tasutuks saab märkida raamatupidamises, kui makse on laekunud."); return; }
     if(o.status==="arve" && !invOf(o.id)) makeInvoice(o);
     const isNew = o._new; delete o._new;
@@ -761,6 +983,14 @@ function openClient(id){
     });
     const nb = el("button","btn","+ Uus tellimus sellele kliendile"); nb.type="button"; nb.onclick = () => { openOrder(null); const sel = $("dlgForm").querySelector("select"); if(sel){ sel.value = c.id; sel.dispatchEvent(new Event("change")); } };
     box.appendChild(nb); f.appendChild(box);
+    const fb = el("section","box"); fb.appendChild(el("h3",null,"Follow-upid"));
+    const open = fuOpen().filter(x=>x.clientId===c.id).sort(byDue);
+    if(!open.length) fb.appendChild(el("p","note","Lahtisi follow-upe pole."));
+    open.forEach(x => fb.appendChild(fuItem(x, () => openClient(c.id))));
+    const hist = D.followups.filter(x=>x.clientId===c.id && x.done && !x.dismissed).sort((a,b)=>a.doneAt<b.doneAt?1:-1).slice(0,6);
+    if(hist.length){ fb.appendChild(el("h3",null,"Viimased tegevused")); hist.forEach(x => fb.appendChild(el("div","note", fmtD(x.doneAt) + " · " + x.title + (x.result ? " → " + x.result : "")))); }
+    const nf = el("button","btn","+ Follow-up sellele kliendile"); nf.type="button"; nf.onclick = () => openFollowup(null, null, c.id);
+    fb.appendChild(nf); f.appendChild(fb);
   }
   const acts = el("div","actions"); const r = el("div","row");
   const cancel = el("button","btn","Loobu"); cancel.type="button"; cancel.onclick = () => $("dlg").close();
@@ -777,7 +1007,7 @@ function openClient(id){
 }
 
 // ================= Käivitus =================
-const VIEWS = ["muugitoru","tellimused","kalender","kliendid","raamatupidamine"];
+const VIEWS = ["followupid","muugitoru","tellimused","kalender","kliendid","raamatupidamine"];
 function route(){ const h = location.hash.replace("#",""); UI.view = VIEWS.includes(h) ? h : "muugitoru"; render(); }
 window.addEventListener("hashchange", route);
 $("newOrderBtn").onclick = () => openOrder(null);

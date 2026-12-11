@@ -1,5 +1,5 @@
 // Genereeritud: tools/build_pwa.py. Versioon muutub iga ehitusega, vana vahemälu kustutatakse.
-const CACHE = "rendi-crm-7aa1f857a8";
+const CACHE = "rendi-crm-f006afe652";
 const LOCAL = ["./", "index.html", "skanner.html", "inventuur.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 const CDN = ["https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js", "https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js"];
 self.addEventListener("install", e => {
