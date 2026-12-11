@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111315">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rendi CRM">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Lao inventuur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sama süsteem mis pakkimise skanneril. Üks telefonilaiune veerg: ülal seis numbritena, keskel skaneerimine, all ladu kategooriate kaupa ja lõpuaruanne. Teadlikult ainult tume. */
+:root{
+  color-scheme: dark;
+  --bg:#111315; --surface:#1a1d21; --surface-2:#22262b; --line:#2e333a;
+  --fg:#e9ebee; --muted:#8d96a0; --accent:#5aa9ff; --accent-ink:#06213d;
+  --ok:#3ecf8e; --warn:#f2b441; --bad:#ff5d5d;
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --r:10px;
+}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.4}
+.wrap{max-width:560px;margin:0 auto;padding-block:14px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+.stack{display:grid;gap:14px}
+h1,h2,h3{font-family:var(--f-display);font-weight:700;margin:0;text-wrap:balance}
+h1{font-size:1.6rem;line-height:1.1}
+h2{font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+h3{font-size:1rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.muted{color:var(--muted)}
+.mono{font-family:var(--f-mono)}
+.tag{display:inline-block;font-family:var(--f-mono);font-size:.72rem;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);letter-spacing:.04em}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:.92rem}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:grid;gap:2px}
+.tile b{font:700 1.7rem var(--f-display);font-variant-numeric:tabular-nums;line-height:1}
+.tile span{font-size:.8rem;color:var(--muted)}
+.tile.bad b{color:var(--bad)} .tile.warn b{color:var(--warn)}
+.bar{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
+.scan{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:72px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font:700 1.35rem var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.big svg{width:28px;height:28px}
+.btn{font:600 .95rem var(--f-body);padding:11px 14px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.manual{display:flex;gap:8px}
+.manual input{flex:1;min-width:0;font:500 1rem var(--f-mono);padding:11px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg);text-transform:uppercase}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+video{width:100%;border-radius:10px;background:#000;aspect-ratio:4/3;object-fit:cover;max-width:100%}
+.result{border-radius:12px;padding:14px 16px;display:grid;gap:2px;border:2px solid var(--line);background:var(--surface)}
+.result b{font:700 1.3rem var(--f-display)}
+.result.ok{border-color:var(--ok)} .result.ok b{color:var(--ok)}
+.result.warn{border-color:var(--warn)} .result.warn b{color:var(--warn)}
+.result.bad{border-color:var(--bad)} .result.bad b{color:var(--bad)}
+.result.flash{animation:flash .5s}
+@keyframes flash{from{transform:scale(1.02)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.result.flash{animation:none}.bar i{transition:none}}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filters button{font:600 .9rem var(--f-body);padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--surface-2);color:var(--fg);border-color:var(--accent)}
+.group{display:grid;gap:8px}
+.item{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:var(--r);padding:12px 14px;display:grid;gap:8px}
+.item.s-ok{border-left-color:var(--ok)} .item.s-diff{border-left-color:var(--bad)} .item.s-warn{border-left-color:var(--warn)}
+.item .top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.item .name{font-weight:600;min-width:0}
+.item .sub{font-size:.85rem;color:var(--muted);font-weight:400}
+.count{font:700 1.3rem var(--f-display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.s-ok .count{color:var(--ok)} .s-diff .count{color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 .78rem var(--f-mono);padding:5px 8px;border-radius:7px;background:var(--surface-2);border:1px solid var(--line);color:var(--fg)}
+.chip.todo{color:var(--muted);border-style:dashed;background:transparent}
+.chip.away{color:var(--muted);background:transparent;opacity:.75}
+.chip.flag{border-color:var(--warn);color:var(--warn)}
+.chip.err{border-color:var(--bad);color:var(--bad)}
+.qty{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qty input{width:5.5em;font:600 1.1rem var(--f-mono);padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);text-align:center}
+.qty .btn{padding:8px 16px;font-size:1.1rem}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{font:600 1rem var(--f-display);letter-spacing:.05em;text-transform:uppercase;background:none;border:0;color:var(--muted);padding:10px 4px;margin-right:18px;border-bottom:3px solid transparent;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--fg);border-color:var(--accent)}
+.report{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.report ul{margin:0;padding-left:1.2em;display:grid;gap:4px}
+.labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.label{background:#fff;color:#111;border-radius:8px;padding:10px;display:grid;gap:4px;justify-items:center}
+.label svg{max-width:100%;height:auto}
+.label small{font:500 .74rem var(--f-mono);color:#333;text-align:center}
+.note{font-size:.85rem;color:var(--muted)}
+.confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+</style>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;font:14px system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+img{max-width:100%}[hidden]{display:none!important}
+a.back{display:inline-flex;align-items:center;gap:6px;color:var(--accent);text-decoration:none;font:600 1rem var(--f-display,system-ui);letter-spacing:.04em;text-transform:uppercase;padding:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">‹ CRM</a>
+  <header class="stack" style="gap:6px">
+    <span class="tag">NÄIDISLADU · PROTOTÜÜP</span>
+    <h1>Lao inventuur</h1>
+    <div class="meta"><span>Põhiladu, Tallinn</span><span id="started">Alustatud</span><span>Loendab: ladu</span></div>
+  </header>
+
+  <div class="tiles">
+    <div class="tile"><b id="tCounted">0</b><span id="tCountedL">seadet loendatud</span></div>
+    <div class="tile bad"><b id="tMissing">0</b><span>puudu</span></div>
+    <div class="tile warn"><b id="tDiff">0</b><span>muud erinevused</span></div>
+  </div>
+  <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+
+  <div class="tabs" role="tablist">
+    <button id="tabCount" role="tab" aria-selected="true">Loendus</button>
+    <button id="tabReport" role="tab" aria-selected="false">Aruanne</button>
+    <button id="tabLabels" role="tab" aria-selected="false">Testsildid</button>
+  </div>
+
+  <section id="vCount" class="stack">
+    <div class="scan">
+      <label class="big" for="photo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
+        Pildista kood
+      </label>
+      <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+      <div class="btns">
+        <button class="btn" id="liveBtn">Live-kaamera</button>
+        <button class="btn" id="undoBtn" disabled>Võta viimane tagasi</button>
+      </div>
+      <video id="video" playsinline muted hidden></video>
+      <form class="manual" id="manualForm" autocomplete="off">
+        <input id="manual" placeholder="Kood käsitsi, nt CC-1005" aria-label="Kood käsitsi" enterkeyhint="done">
+        <button class="btn" type="submit">Lisa</button>
+      </form>
+      <p class="note">Bluetooth-skanner töötab nagu klaviatuur. Koguselise kauba (kaablid, trussid) koodi skaneerimine lisab ühe; suure koguse saad trükkida otse reale.</p>
+    </div>
+
+    <div class="result" id="result" aria-live="polite"><b id="resTitle">Valmis loendama</b><span id="resText" class="muted">Käi riiulid läbi ja skaneeri iga seade. Projektidel olevaid seadmeid ei pea otsima.</span></div>
+
+    <div class="filters" role="group" aria-label="Näita">
+      <button data-f="all" aria-pressed="true">Kõik</button>
+      <button data-f="todo" aria-pressed="false">Loendamata</button>
+      <button data-f="diff" aria-pressed="false">Erinevused</button>
+      <button data-f="ok" aria-pressed="false">Klapib</button>
+    </div>
+    <div id="groups" class="stack"></div>
+  </section>
+
+  <section id="vReport" class="stack" hidden>
+    <div class="report" id="report"></div>
+    <div class="btns">
+      <button class="btn primary" id="copyBtn">Kopeeri aruanne</button>
+      <button class="btn" id="resetBtn">Alusta uut inventuuri</button>
+    </div>
+    <div class="confirm" id="resetAsk" hidden>Kõik loendused kustuvad. <button class="btn" id="resetYes">Jah, alusta uuesti</button> <button class="btn" id="resetNo">Ei</button></div>
+    <textarea id="copyArea" hidden readonly style="width:100%;min-height:10em;font:400 .8rem var(--f-mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>
+    <p class="note">CRM-is läheb inventuur kinnitamisele juhile: puuduvad seadmed saavad staatuse „kadunud“ ja iga erinevus loob ülesande. Koguse parandused muudavad laoseisu alles pärast kinnitust.</p>
+  </section>
+
+  <section id="vLabels" class="stack" hidden>
+    <p class="muted">Ava see vaade arvutis ja skaneeri silte telefoniga. Mõned seadmed on süsteemi järgi projektil või hoolduses, <span class="mono">CC-3002</span> ülevaatus on aegunud ja <span class="mono">CC-9999</span> ei ole registris.</p>
+    <div class="labels" id="labels"></div>
+  </section>
+</div>
+
+<script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js"></script>
+<script>
+(function(){
+  // --- Näidisinventar (andmemudel: products, assets, stock) ---
+  const TODAY = new Date().toISOString().slice(0,10);
+  const P = [];
+  const A = [];
+  function prod(id, name, cat, codes, opts){
+    P.push({id, name, cat, tracking:"seeria"});
+    codes.forEach(c => A.push(Object.assign({code:c, productId:id, status:"laos"}, (opts && opts[c]) || {})));
+  }
+  const range = (from, n) => Array.from({length:n}, (_,i) => "CC-" + (from+i));
+  const JOB = "Ettevõtte jõulupidu (18.–19.12)";
+  const onJob = codes => Object.fromEntries(codes.map(c => [c, {status:"projektis", job:JOB}]));
+  prod("p1","ACME liikuvpea, wash","Valgus", range(1001,8), onJob(["CC-1001","CC-1002","CC-1003","CC-1004"]));
+  prod("p2","LED-par RGBW","Valgus", range(1101,12), onJob(range(1101,6)));
+  prod("p3","Valguspult","Valgus", range(1201,2), onJob(["CC-1201"]));
+  prod("p9","Profiilprožektor","Valgus", range(1301,4), {"CC-1304":{status:"hooldus", note:"lambivahetus"}});
+  prod("p4","Juhtmevaba käsimikrofon","Heli", range(2001,6), onJob(["CC-2001","CC-2002"]));
+  prod("p10","Aktiivkõlar 12\"","Heli", range(2101,4));
+  prod("p11","Digitaalne helipult","Heli", ["CC-2201"]);
+  prod("p12","Projektor 10 000 lm","Video", range(4001,2));
+  prod("p13","LED-ekraani paneel","Video", range(4101,8));
+  prod("p5","Kettõstuk 500 kg","Rigging", range(3001,4), Object.assign(onJob(["CC-3001","CC-3003"]),
+      {"CC-3002":{status:"laos", inspection:"2026-11-30"}, "CC-3004":{status:"laos", inspection:"2027-02-01"}}));
+  A.find(a=>a.code==="CC-3001").inspection = "2027-05-10";
+  A.find(a=>a.code==="CC-3003").inspection = "2027-03-02";
+  const QTY = [
+    {id:"q1", name:"DMX-kaabel 10 m", cat:"Kaablid", code:"CC-K-DMX10", total:48, out:12},
+    {id:"q2", name:"Schuko pikendus 10 m", cat:"Kaablid", code:"CC-K-SCH10", total:30, out:6},
+    {id:"q3", name:"Truss 2 m", cat:"Rigging", code:"CC-K-TR2", total:20, out:4},
+    {id:"q4", name:"Sakkel 3,25 t", cat:"Rigging", code:"CC-K-SAK", total:40, out:8}
+  ];
+  QTY.forEach(q => { q.tracking = "kogus"; q.expect = q.total - q.out; });
+  const CATS = ["Valgus","Heli","Video","Rigging","Kaablid"];
+  const byCode = Object.fromEntries(A.map(a=>[a.code,a]));
+  const qByCode = Object.fromEntries(QTY.map(q=>[q.code,q]));
+  const prodById = Object.fromEntries(P.map(p=>[p.id,p]));
+  const fmt = iso => iso.split("-").reverse().join(".");
+
+  // --- Olek (selles brauseris) ---
+  const KEY = "inventuur-naidis-v1";
+  const fresh = () => ({started:new Date().toISOString(), found:[], qty:{}, unknown:[], history:[], filter:"all"});
+  let S = fresh();
+  try{ const r = localStorage.getItem(KEY); if(r) S = Object.assign(fresh(), JSON.parse(r)); }catch(e){}
+  const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+  const $ = id => document.getElementById(id);
+
+  // --- Tagasiside ---
+  let audio;
+  function beep(kind){
+    try{
+      audio = audio || new (window.AudioContext||window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = kind==="ok" ? 1320 : kind==="warn" ? 660 : 220;
+      g.gain.value = .12; o.connect(g); g.connect(audio.destination);
+      o.start(); o.stop(audio.currentTime + (kind==="ok" ? .09 : .3));
+    }catch(e){}
+    try{ navigator.vibrate && navigator.vibrate(kind==="ok" ? 60 : [120,60,120]); }catch(e){}
+  }
+  function show(kind, title, text){
+    const r = $("result"); r.className = "result " + kind;
+    $("resTitle").textContent = title; $("resText").textContent = text;
+    void r.offsetWidth; r.classList.add("flash"); beep(kind);
+  }
+
+  // --- Loendamine ---
+  function handle(raw){
+    const code = String(raw||"").trim().toUpperCase();
+    if(!code) return;
+    if(qByCode[code]){
+      const q = qByCode[code], n = (S.qty[q.id]||0) + 1;
+      S.qty[q.id] = n; S.history.push({t:"qty", id:q.id, prev:n-1});
+      show(n > q.expect ? "warn" : "ok", q.name + "  " + n + " / " + q.expect, n > q.expect ? "Rohkem kui süsteemis. Loe üle." : code);
+      return done();
+    }
+    const a = byCode[code];
+    if(!a){
+      if(!S.unknown.includes(code)){ S.unknown.push(code); S.history.push({t:"unknown", code}); done(); }
+      show("bad", "Ei ole registris", code + " lisati aruandesse. Kontrolli silti või lisa seade registrisse."); return;
+    }
+    const p = prodById[a.productId];
+    if(S.found.includes(code)){ show("warn", "Juba loendatud", p.name + " · " + code); return; }
+    S.found.push(code); S.history.push({t:"asset", code});
+    if(a.status === "projektis") show("warn", "Süsteemi järgi projektil", p.name + " " + code + " peaks olema: " + a.job + ". Läheb aruandesse.");
+    else if(a.inspection && a.inspection < TODAY) show("bad", "Leitud, aga ülevaatus aegunud", p.name + " " + code + ": ülevaatus kehtis kuni " + fmt(a.inspection) + ". Pane kõrvale.");
+    else if(a.status === "hooldus") show("ok", "Leitud (hoolduses)", p.name + " · " + code + (a.note ? " · " + a.note : ""));
+    else show("ok", p.name, code + " leitud");
+    done();
+  }
+  function done(){ save(); render(); }
+  function undo(){
+    const h = S.history.pop(); if(!h) return;
+    if(h.t==="qty") S.qty[h.id] = h.prev;
+    if(h.t==="asset") S.found.splice(S.found.lastIndexOf(h.code),1);
+    if(h.t==="unknown") S.unknown.splice(S.unknown.lastIndexOf(h.code),1);
+    show("warn","Tagasi võetud","Viimane loendus eemaldati."); done();
+  }
+
+  // --- Arvutus ---
+  function evalProd(p){
+    const all = A.filter(a=>a.productId===p.id);
+    const here = all.filter(a=>a.status!=="projektis");
+    const found = here.filter(a=>S.found.includes(a.code));
+    const surprise = all.filter(a=>a.status==="projektis" && S.found.includes(a.code));
+    const expired = found.filter(a=>a.inspection && a.inspection < TODAY);
+    const missing = here.length - found.length;
+    let state = "todo";
+    if(missing === 0 && !surprise.length && !expired.length) state = "ok";
+    else if(surprise.length || expired.length) state = "warn";
+    return {all, here, found, surprise, expired, missing, state, counted: found.length + surprise.length, expect: here.length};
+  }
+  function evalQty(q){
+    const touched = S.qty[q.id] !== undefined;
+    const n = S.qty[q.id]||0;
+    return {touched, n, state: !touched ? "todo" : n === q.expect ? "ok" : "diff", diff: n - q.expect};
+  }
+  function totals(){
+    let counted=0, expect=0, missing=0, other=0;
+    P.forEach(p => { const e = evalProd(p); expect += e.expect; counted += e.found.length; missing += e.missing; other += e.surprise.length + e.expired.length; });
+    QTY.forEach(q => { const e = evalQty(q); if(e.touched && e.diff) other++; });
+    other += S.unknown.length;
+    return {counted, expect, missing, other};
+  }
+
+  // --- Joonistamine ---
+  function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; }
+  function render(){
+    const t = totals();
+    $("tCounted").textContent = t.counted + "/" + t.expect;
+    $("tMissing").textContent = t.missing;
+    $("tDiff").textContent = t.other;
+    $("bar").style.width = t.expect ? (100*t.counted/t.expect) + "%" : "0";
+    $("undoBtn").disabled = !S.history.length;
+    const d = new Date(S.started);
+    $("started").textContent = "Alustatud " + String(d.getDate()).padStart(2,"0") + "." + String(d.getMonth()+1).padStart(2,"0") + "." + d.getFullYear() + " " + String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+    document.querySelectorAll(".filters button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === S.filter));
+
+    const g = $("groups"); g.textContent = "";
+    const pass = st => S.filter==="all" || (S.filter==="todo" && st==="todo") || (S.filter==="ok" && st==="ok") || (S.filter==="diff" && (st==="diff" || st==="warn"));
+    for(const cat of CATS){
+      const box = el("div","group");
+      let any = false;
+      for(const p of P.filter(p=>p.cat===cat)){
+        const e = evalProd(p);
+        const st = e.missing && !e.surprise.length && !e.expired.length ? "todo" : e.state;
+        if(!pass(st)) continue; any = true;
+        const it = el("div","item " + (st==="ok" ? "s-ok" : st==="warn" ? "s-warn" : ""));
+        const top = el("div","top");
+        const nm = el("div","name", p.name);
+        const away = e.all.length - e.here.length;
+        nm.appendChild(el("div","sub", "seerianumbriga · " + e.all.length + " registris" + (away ? ", " + away + " projektil" : "")));
+        top.append(nm, el("div","count", e.found.length + " / " + e.expect));
+        it.appendChild(top);
+        const chips = el("div","chips");
+        for(const a of e.all){
+          const f = S.found.includes(a.code);
+          let cls = "chip", label = a.code;
+          if(a.status==="projektis"){ cls += f ? " flag" : " away"; label += f ? " · leitud, aga projektil" : " · projektil"; }
+          else if(!f){ cls += " todo"; if(a.status==="hooldus") label += " · hoolduses"; }
+          else if(a.inspection && a.inspection < TODAY){ cls += " err"; label += " · ülevaatus " + fmt(a.inspection); }
+          else if(a.status==="hooldus") label += " · hoolduses";
+          chips.appendChild(el("span", cls, label));
+        }
+        it.appendChild(chips);
+        box.appendChild(it);
+      }
+      for(const q of QTY.filter(q=>q.cat===cat)){
+        const e = evalQty(q);
+        if(!pass(e.state)) continue; any = true;
+        const it = el("div","item " + (e.state==="ok" ? "s-ok" : e.state==="diff" ? "s-diff" : ""));
+        const top = el("div","top");
+        const nm = el("div","name", q.name);
+        nm.appendChild(el("div","sub", "kogus · kood " + q.code + " · " + q.total + " registris, " + q.out + " projektil"));
+        top.append(nm, el("div","count", (e.touched ? e.n : "–") + " / " + q.expect));
+        it.appendChild(top);
+        const row = el("div","qty");
+        const minus = el("button","btn","−"); minus.setAttribute("aria-label","Vähenda");
+        const inp = document.createElement("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.min = "0"; inp.id = "qty-" + q.id;
+        inp.value = e.touched ? e.n : ""; inp.placeholder = "0"; inp.setAttribute("aria-label", q.name + " kogus");
+        const plus = el("button","btn","+"); plus.setAttribute("aria-label","Suurenda");
+        minus.onclick = () => { const prev = S.qty[q.id]; S.qty[q.id] = Math.max(0,(prev||0)-1); S.history.push({t:"qty", id:q.id, prev}); done(); };
+        plus.onclick = () => handle(q.code);
+        inp.onchange = () => { const v = parseInt(inp.value,10); const prev = S.qty[q.id]; if(isNaN(v)) delete S.qty[q.id]; else S.qty[q.id] = Math.max(0,v); S.history.push({t:"qty", id:q.id, prev}); done(); };
+        row.append(minus, inp, plus);
+        if(e.touched && e.diff) row.appendChild(el("span", "", (e.diff>0 ? "+" : "") + e.diff + " võrreldes süsteemiga"));
+        it.appendChild(row);
+        box.appendChild(it);
+      }
+      if(any){ g.appendChild(el("h3", null, cat)); g.appendChild(box); }
+    }
+    if(S.unknown.length && (S.filter==="all" || S.filter==="diff")){
+      g.appendChild(el("h3", null, "Ei ole registris"));
+      const it = el("div","item s-diff"); const chips = el("div","chips");
+      S.unknown.forEach(c => chips.appendChild(el("span","chip err", c)));
+      it.appendChild(chips); g.appendChild(it);
+    }
+    if(!g.childNodes.length) g.appendChild(el("p","muted", S.filter==="diff" ? "Erinevusi pole." : S.filter==="todo" ? "Kõik on loendatud." : "Siin pole midagi."));
+    renderReport();
+  }
+
+  function reportData(){
+    const rows = [];
+    P.forEach(p => {
+      const e = evalProd(p);
+      e.here.filter(a=>!S.found.includes(a.code)).forEach(a => rows.push(["Puudu", p.name, a.code, a.status==="hooldus" ? "süsteemis hoolduses" : "süsteemi järgi laos"]));
+      e.surprise.forEach(a => rows.push(["Laos, aga projektil", p.name, a.code, a.job]));
+      e.expired.forEach(a => rows.push(["Ülevaatus aegunud", p.name, a.code, "kehtis kuni " + fmt(a.inspection)]));
+    });
+    QTY.forEach(q => { const e = evalQty(q);
+      if(!e.touched) rows.push(["Loendamata", q.name, q.code, "süsteemis laos " + q.expect]);
+      else if(e.diff) rows.push(["Koguse erinevus", q.name, q.code, "loendatud " + e.n + ", süsteemis " + q.expect + " (" + (e.diff>0?"+":"") + e.diff + ")"]);
+    });
+    S.unknown.forEach(c => rows.push(["Ei ole registris", "", c, ""]));
+    return rows;
+  }
+  function renderReport(){
+    const r = $("report"); r.textContent = "";
+    const t = totals(), rows = reportData();
+    r.appendChild(el("h2", null, "Inventuuri aruanne"));
+    r.appendChild(el("div", "muted", "Seerianumbriga seadmeid loendatud " + t.counted + " / " + t.expect + ". Erinevusi kokku " + rows.length + "."));
+    const order = ["Puudu","Laos, aga projektil","Ülevaatus aegunud","Koguse erinevus","Ei ole registris","Loendamata"];
+    for(const kind of order){
+      const these = rows.filter(x=>x[0]===kind); if(!these.length) continue;
+      r.appendChild(el("h3", null, kind + " (" + these.length + ")"));
+      const ul = el("ul");
+      these.forEach(x => ul.appendChild(el("li", null, [x[1], x[2], x[3]].filter(Boolean).join(" · "))));
+      r.appendChild(ul);
+    }
+    if(!rows.length) r.appendChild(el("p", null, "Kõik klapib süsteemiga."));
+  }
+
+  $("copyBtn").onclick = () => {
+    const rows = [["Liik","Toode","Kood","Märkus"]].concat(reportData());
+    const text = rows.map(r=>r.join("\t")).join("\n");
+    const ta = $("copyArea");
+    navigator.clipboard && navigator.clipboard.writeText(text).then(
+      () => { $("copyBtn").textContent = "Kopeeritud"; setTimeout(()=>$("copyBtn").textContent = "Kopeeri aruanne", 2000); },
+      () => { ta.hidden = false; ta.value = text; ta.select(); }
+    );
+    if(!navigator.clipboard){ ta.hidden = false; ta.value = text; ta.select(); }
+  };
+
+  // --- Pildilt lugemine ---
+  const hints = new Map(); let reader = null;
+  function zx(){
+    if(!window.ZXing) return null;
+    if(!reader){
+      const F = ZXing.BarcodeFormat;
+      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.CODE_128, F.CODE_39, F.EAN_13, F.EAN_8, F.QR_CODE, F.DATA_MATRIX]);
+      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+      reader = new ZXing.MultiFormatReader(); reader.setHints(hints);
+    }
+    return reader;
+  }
+  function canvasFrom(img, maxSide){
+    const s = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth*s); c.height = Math.round(img.naturalHeight*s);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c;
+  }
+  async function decodeImage(file){
+    const url = URL.createObjectURL(file);
+    try{
+      const img = new Image(); img.src = url; await img.decode();
+      if("BarcodeDetector" in window){
+        try{ const r = await new BarcodeDetector({formats:["code_128","code_39","ean_13","ean_8","qr_code","data_matrix"]}).detect(img); if(r.length) return r[0].rawValue; }catch(e){}
+      }
+      const rd = zx(); if(!rd) throw new Error("lib");
+      for(const side of [1600,1000,2400]){
+        try{ return rd.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(canvasFrom(img, side))))).getText(); }catch(e){}
+      }
+      return null;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  $("photo").addEventListener("change", async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ""; if(!f) return;
+    $("result").className = "result"; $("resTitle").textContent = "Loen koodi…"; $("resText").textContent = "";
+    try{ const c = await decodeImage(f); c ? handle(c) : show("bad","Koodi ei leitud","Pildista lähemalt ja otse, nii et kood täidab poole kaadrist."); }
+    catch(err){ show("bad","Lugemine ebaõnnestus","Koodilugeja ei laadinud. Sisesta kood käsitsi."); }
+  });
+
+  // --- Live-kaamera (töötab, kui leht on oma HTTPS-aadressil) ---
+  let live = null, last = {c:"", t:0};
+  $("liveBtn").addEventListener("click", async () => {
+    const v = $("video");
+    if(live){ try{ live.reset(); }catch(e){} live = null; v.hidden = true; $("liveBtn").textContent = "Live-kaamera"; return; }
+    if(!navigator.mediaDevices || !window.ZXing){ show("warn","Live-kaamera pole saadaval","Kasuta nuppu „Pildista kood“."); return; }
+    try{
+      zx(); live = new ZXing.BrowserMultiFormatReader(hints); v.hidden = false; $("liveBtn").textContent = "Peata kaamera";
+      await live.decodeFromConstraints({video:{facingMode:"environment"}}, v, res => {
+        if(!res) return; const c = res.getText(), now = Date.now();
+        if(c === last.c && now - last.t < 2500) return; last = {c, t:now}; handle(c);
+      });
+    }catch(err){
+      try{ live && live.reset(); }catch(e){} live = null; v.hidden = true; $("liveBtn").textContent = "Live-kaamera";
+      show("warn","Kaamera ei avanenud","Luba kaamera: Seaded → Safari → Kaamera. Seni kasuta nuppu „Pildista kood“.");
+    }
+  });
+
+  // --- Käsitsi ja Bluetooth-skanner ---
+  $("manualForm").addEventListener("submit", e => { e.preventDefault(); handle($("manual").value); $("manual").value = ""; });
+  let buf = "", bufT = 0;
+  document.addEventListener("keydown", e => {
+    if(e.target && (e.target.tagName==="INPUT" || e.target.tagName==="TEXTAREA")) return;
+    const now = Date.now(); if(now - bufT > 80) buf = ""; bufT = now;
+    if(e.key === "Enter"){ if(buf.length >= 4){ handle(buf); e.preventDefault(); } buf = ""; return; }
+    if(e.key.length === 1) buf += e.key;
+  });
+
+  // --- Filtrid, vaated, lähtestamine ---
+  document.querySelectorAll(".filters button").forEach(b => b.onclick = () => { S.filter = b.dataset.f; done(); });
+  $("undoBtn").onclick = undo;
+  function tab(w){
+    ["Count","Report","Labels"].forEach(n => { $("tab"+n).setAttribute("aria-selected", n===w); $("v"+n).hidden = n!==w; });
+    if(w==="Labels") drawLabels();
+  }
+  $("tabCount").onclick = () => tab("Count"); $("tabReport").onclick = () => tab("Report"); $("tabLabels").onclick = () => tab("Labels");
+  $("resetBtn").onclick = () => { $("resetAsk").hidden = false; };
+  $("resetNo").onclick = () => { $("resetAsk").hidden = true; };
+  $("resetYes").onclick = () => { S = fresh(); $("resetAsk").hidden = true; done(); tab("Count"); show("ok","Uus inventuur","Loendus algas otsast."); };
+
+  let drawn = false;
+  function drawLabels(){
+    if(drawn) return; drawn = true;
+    const box = $("labels");
+    const items = A.map(a => ({code:a.code, name: prodById[a.productId].name + (a.status==="projektis" ? " · projektil" : a.status==="hooldus" ? " · hoolduses" : "") + (a.inspection ? " · ülevaatus " + fmt(a.inspection) : "")}))
+      .concat(QTY.map(q => ({code:q.code, name:q.name + " (kogus)"})))
+      .concat([{code:"CC-9999", name:"ei ole registris"}]);
+    for(const it of items){
+      const d = el("div","label"); const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      const s = el("small", null, it.name); d.append(svg, s); box.appendChild(d);
+      try{ JsBarcode(svg, it.code, {format:"CODE128", height:56, margin:6, fontSize:14, font:"monospace"}); }catch(e){ s.textContent = it.code + " · " + it.name; }
+    }
+  }
+
+  render();
+})();
+</script>
+<script>
+if("serviceWorker" in navigator){ window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(()=>{})); }
+</script>
+</body>
+</html>
